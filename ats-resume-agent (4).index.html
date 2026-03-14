@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ATS Resume Agent</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --neon:#00CFFF;--neon-dim:rgba(0,207,255,0.12);--neon-glow:0 0 8px rgba(0,207,255,0.5),0 0 20px rgba(0,207,255,0.2);
+  --bg:#080B0F;--surface:#0D1117;--surface2:#0f1620;
+  --border:rgba(0,207,255,0.18);--border-bright:rgba(0,207,255,0.45);
+  --text:#C8D6E5;--text-dim:#4A6A7A;
+  --success:#00FF94;--danger:#FF4466;--warn:#FFB800;
+  --fh:'Rajdhani',sans-serif;--fm:'IBM Plex Mono',monospace;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--fm);font-size:13px}
+
+/* HEADER */
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:100}
+.logo{font-family:var(--fh);font-size:22px;font-weight:700;letter-spacing:3px;color:var(--neon);text-shadow:var(--neon-glow)}
+.logo span{color:var(--text)}
+.hright{display:flex;gap:14px;align-items:center;font-size:11px;color:var(--text-dim)}
+.sdot{width:7px;height:7px;border-radius:50%;background:var(--text-dim);display:inline-block;margin-right:5px;transition:background .3s}
+.sdot.live{background:var(--success);box-shadow:0 0 6px var(--success);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* API BANNER */
+#api-banner{display:flex;align-items:center;gap:10px;padding:9px 24px;border-bottom:1px solid var(--border);background:var(--surface);flex-wrap:wrap}
+#api-banner label{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--neon);white-space:nowrap}
+#api-key-input{flex:1;min-width:180px;max-width:380px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:var(--fm);font-size:12px;padding:6px 10px;letter-spacing:1px;transition:border .2s}
+#api-key-input:focus{outline:none;border-color:var(--neon)}
+#api-note{font-size:10px;color:var(--text-dim)}
+.btn{font-family:var(--fh);font-size:13px;font-weight:600;letter-spacing:2px;text-transform:uppercase;padding:8px 18px;border-radius:4px;cursor:pointer;transition:all .2s;border:1px solid}
+.btn-primary{background:var(--neon);color:#000;border-color:var(--neon)}
+.btn-primary:hover{box-shadow:var(--neon-glow)}
+.btn-primary:disabled{opacity:.3;cursor:not-allowed;box-shadow:none}
+.btn-outline{background:transparent;color:var(--neon);border-color:var(--border-bright)}
+.btn-outline:hover{background:var(--neon-dim)}
+.btn-outline:disabled{opacity:.3;cursor:not-allowed}
+.btn-ghost{background:transparent;color:var(--text-dim);border-color:transparent;font-size:11px;padding:6px 10px}
+.btn-ghost:hover{color:var(--text);border-color:var(--border)}
+#key-status{font-size:11px;font-family:var(--fm)}
+#key-status.ok{color:var(--success)}
+#key-status.err{color:var(--danger)}
+
+/* LAYOUT */
+main{display:grid;grid-template-columns:1fr 1fr;height:calc(100vh - 88px)}
+.panel{display:flex;flex-direction:column;border-right:1px solid var(--border);overflow:hidden}
+.panel:last-child{border-right:none}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:10px 18px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0}
+.ptitle{font-family:var(--fh);font-size:13px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:var(--neon)}
+.pbadge{font-size:10px;letter-spacing:1px;text-transform:uppercase;padding:3px 8px;border-radius:2px;background:var(--neon-dim);border:1px solid var(--border-bright);color:var(--neon)}
+.pb{flex:1;overflow:hidden;position:relative}
+.pf{padding:10px 16px;border-top:1px solid var(--border);background:var(--surface);display:flex;gap:8px;align-items:center;flex-shrink:0}
+
+/* INPUT SPLIT */
+.isplit{display:flex;flex-direction:column;height:100%}
+.isec{display:flex;flex-direction:column;flex:1;overflow:hidden;min-height:0}
+.isec+.isec{border-top:1px solid var(--border)}
+.slabel{padding:6px 14px;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--neon);background:var(--surface);border-bottom:1px solid var(--border);font-family:var(--fh);font-weight:600;flex-shrink:0;display:flex;align-items:center;justify-content:space-between}
+.slabel .clr{font-size:10px;color:var(--text-dim);cursor:pointer;letter-spacing:1px}
+.slabel .clr:hover{color:var(--neon)}
+textarea{width:100%;height:100%;background:var(--surface2);border:none;resize:none;color:var(--text);font-family:var(--fm);font-size:12px;line-height:1.8;padding:14px 16px;outline:none}
+textarea::placeholder{color:var(--text-dim);font-style:italic}
+textarea:disabled{opacity:.35;cursor:not-allowed}
+
+/* UPLOAD */
+.rarea{flex:1;display:flex;flex-direction:column;min-height:0}
+#upload-zone{margin:10px;border:1px dashed var(--border-bright);border-radius:6px;padding:12px;text-align:center;cursor:pointer;transition:all .2s;background:rgba(0,207,255,0.02);flex-shrink:0}
+#upload-zone:hover,#upload-zone.drag-over{border-color:var(--neon);background:var(--neon-dim);box-shadow:var(--neon-glow)}
+#upload-zone .uicon{font-size:18px;color:var(--neon);margin-bottom:3px}
+#upload-zone .utxt{font-size:11px;color:var(--text-dim);line-height:1.4}
+#upload-zone .utxt strong{color:var(--neon);font-weight:500}
+#upload-zone .utype{font-size:10px;color:var(--text-dim);margin-top:2px;letter-spacing:1px}
+#fnbar{display:none;margin:0 10px 8px;padding:6px 10px;background:rgba(0,255,148,.07);border:1px solid rgba(0,255,148,.3);border-radius:4px;font-size:11px;color:var(--success);align-items:center;justify-content:space-between}
+#fnbar.show{display:flex}
+#fnbar .rx{cursor:pointer;color:var(--text-dim)}
+#fnbar .rx:hover{color:var(--danger)}
+
+/* OUTPUT */
+#loader{display:none;position:absolute;inset:0;background:rgba(8,11,15,.9);flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:10}
+#loader.show{display:flex}
+.lring{width:48px;height:48px;border-radius:50%;border:2px solid var(--border);border-top-color:var(--neon);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ltxt{font-family:var(--fh);font-size:12px;letter-spacing:3px;text-transform:uppercase;color:var(--neon);animation:blink 1.4s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+#output-body{padding:0;height:100%;overflow-y:auto}
+#resume-output{padding:20px;font-family:var(--fm);font-size:12px;line-height:1.8;color:var(--text);white-space:pre-wrap;min-height:100%;background:var(--surface2)}
+#resume-output.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--text-dim);font-size:12px;min-height:300px}
+#resume-output .picon{font-size:32px;color:var(--border-bright);margin-bottom:12px}
+
+/* ERROR BOX */
+#error-box{display:none;margin:10px;padding:12px 14px;background:rgba(255,68,102,.08);border:1px solid rgba(255,68,102,.4);border-radius:6px;font-size:11px;color:#FF8899;line-height:1.6}
+#error-box.show{display:block}
+#error-box strong{color:var(--danger);display:block;margin-bottom:4px}
+
+/* ATS SCORE */
+#ats-wrap{display:none;align-items:center;gap:6px;font-size:11px;color:var(--text-dim)}
+#ats-wrap.show{display:flex}
+#ats-score{font-family:var(--fh);font-size:16px;font-weight:700;color:var(--success)}
+
+/* TOAST */
+#toast{position:fixed;bottom:24px;right:24px;padding:9px 18px;border-radius:4px;z-index:9999;font-size:11px;letter-spacing:1px;text-transform:uppercase;font-family:var(--fh);font-weight:600;transform:translateY(60px);opacity:0;transition:all .3s;pointer-events:none}
+#toast.success{background:rgba(0,255,148,.1);border:1px solid var(--success);color:var(--success)}
+#toast.error{background:rgba(255,68,102,.1);border:1px solid var(--danger);color:var(--danger)}
+#toast.show{transform:translateY(0);opacity:1}
+
+.ccount{font-size:11px;color:var(--text-dim);margin-left:auto}
+
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.025) 2px,rgba(0,0,0,.025) 4px)}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+@media(max-width:768px){main{grid-template-columns:1fr;height:auto}.panel{height:55vh}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">ATS<span>.</span>AGENT</div>
+  <div class="hright">
+    <span><span class="sdot" id="sdot"></span><span id="slabel">AWAITING KEY</span></span>
+    <span>GROQ · LLAMA-3.3-70B</span>
+  </div>
+</header>
+
+<div id="api-banner">
+  <label>⬡ Groq API Key</label>
+  <input id="api-key-input" type="password" placeholder="gsk_..." autocomplete="off"/>
+  <span id="api-note">console.groq.com/keys</span>
+  <button class="btn btn-outline" onclick="saveKey()">Authenticate</button>
+  <span id="key-status"></span>
+</div>
+
+<main>
+  <!-- LEFT PANEL -->
+  <div class="panel">
+    <div class="ph">
+      <span class="ptitle">Input</span>
+      <span class="pbadge">JD + Resume</span>
+    </div>
+    <div class="pb" style="overflow:hidden">
+      <div class="isplit">
+
+        <!-- JD -->
+        <div class="isec" style="flex:1.1">
+          <div class="slabel">
+            ◈ Job Description
+            <span class="clr" onclick="document.getElementById('jd').value='';upd()">CLEAR</span>
+          </div>
+          <textarea id="jd" placeholder="Paste the full job description here...&#10;&#10;Include role title, responsibilities,&#10;required skills &amp; qualifications." oninput="upd()"></textarea>
+        </div>
+
+        <!-- RESUME -->
+        <div class="isec" style="flex:1">
+          <div class="slabel">
+            ◈ Your Resume
+            <span class="clr" onclick="clearResume()">CLEAR</span>
+          </div>
+          <div class="rarea">
+            <div id="upload-zone"
+              onclick="document.getElementById('fi').click()"
+              ondragover="event.preventDefault();this.classList.add('drag-over')"
+              ondragleave="this.classList.remove('drag-over')"
+              ondrop="dropFile(event)">
+              <div class="uicon">⬆</div>
+              <div class="utxt"><strong>Click to upload</strong> or drag &amp; drop</div>
+              <div class="utype">PDF · DOCX · TXT</div>
+            </div>
+            <input type="file" id="fi" accept=".pdf,.docx,.txt" style="display:none" onchange="pickFile(event)"/>
+            <div id="fnbar">
+              <span id="fntext">No file</span>
+              <span class="rx" onclick="clearResume()">✕</span>
+            </div>
+            <textarea id="rpaste" placeholder="— or paste your resume text here —&#10;&#10;• Work experience&#10;• Education  &#10;• Skills&#10;• Achievements" oninput="upd()"></textarea>
+          </div>
+        </div>
+
+      </div>
+    </div>
+    <div class="pf">
+      <button class="btn btn-primary" id="gen-btn" onclick="generate()" disabled>⚡ Generate ATS Resume</button>
+      <button class="btn btn-ghost" onclick="document.getElementById('jd').value='';clearResume();upd()">Clear All</button>
+      <span class="ccount" id="ccount">0 chars</span>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel">
+    <div class="ph">
+      <span class="ptitle">Output</span>
+      <div id="ats-wrap">ATS MATCH&nbsp;<span id="ats-score">--</span></div>
+      <span class="pbadge" id="obadge">ATS Optimized Resume</span>
+    </div>
+    <div class="pb">
+      <div id="loader"><div class="lring"></div><div class="ltxt">Optimizing for ATS...</div></div>
+      <div id="error-box"><strong id="err-title">Error</strong><span id="err-msg"></span></div>
+      <div id="output-body">
+        <div id="resume-output" class="empty">
+          <div class="picon">◈</div>
+          <div>Your ATS-optimized resume will appear here.</div>
+          <div style="margin-top:8px;font-size:11px;color:var(--text-dim);max-width:240px">Authenticate, paste JD + resume on the left, then click Generate.</div>
+        </div>
+      </div>
+    </div>
+    <div class="pf">
+      <button class="btn btn-outline" id="copy-btn" onclick="copyText()" disabled>⎘ Copy Text</button>
+      <button class="btn btn-outline" id="pdf-btn" onclick="dlPDF()" disabled>⬇ Download PDF</button>
+      <button class="btn btn-ghost" id="regen-btn" style="display:none" onclick="generate()">↻ Regenerate</button>
+    </div>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script>
+let apiKey = '';
+let resumeFileText = '';
+let outputText = '';
+
+// ── AUTH ──
+function saveKey() {
+  const v = document.getElementById('api-key-input').value.trim();
+  if (!v || v.length < 10) {
+    setKS('Key too short — check and retry', 'err'); return;
+  }
+  apiKey = v;
+  setKS('✓ Authenticated', 'ok');
+  document.getElementById('sdot').classList.add('live');
+  document.getElementById('slabel').textContent = 'CONNECTED';
+  upd();
+  toast('API key saved', 'success');
+}
+function setKS(m, c) {
+  const el = document.getElementById('key-status');
+  el.textContent = m; el.className = c;
+}
+
+// ── ENABLE LOGIC ──
+function upd() {
+  const jd = document.getElementById('jd').value.trim();
+  const res = document.getElementById('rpaste').value.trim();
+  const chars = jd.length + res.length + resumeFileText.length;
+  document.getElementById('ccount').textContent = chars.toLocaleString() + ' chars';
+  // Button enables as soon as there's content — key is validated at click time
+  const hasContent = jd.length > 10 && (res.length > 10 || resumeFileText.length > 10);
+  document.getElementById('gen-btn').disabled = !hasContent;
+}
+
+// ── FILE HANDLING ──
+function dropFile(e) {
+  e.preventDefault();
+  document.getElementById('upload-zone').classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+}
+function pickFile(e) {
+  if (e.target.files[0]) processFile(e.target.files[0]);
+}
+function processFile(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (!['pdf','docx','txt'].includes(ext)) { toast('Only PDF, DOCX, TXT allowed', 'error'); return; }
+  toast('Reading file...', 'success');
+  if (ext === 'txt') {
+    const r = new FileReader();
+    r.onload = e => setFileText(e.target.result, file.name);
+    r.readAsText(file);
+  } else if (ext === 'docx') {
+    const r = new FileReader();
+    r.onload = e => mammoth.extractRawText({arrayBuffer: e.target.result})
+      .then(res => setFileText(res.value, file.name))
+      .catch(() => toast('Could not read DOCX', 'error'));
+    r.readAsArrayBuffer(file);
+  } else if (ext === 'pdf') {
+    const r = new FileReader();
+    r.onload = async e => {
+      try { const t = await readPDF(e.target.result); setFileText(t, file.name); }
+      catch(ex) { toast('PDF read failed — paste text instead', 'error'); console.error(ex); }
+    };
+    r.readAsArrayBuffer(file);
+  }
+}
+async function readPDF(buf) {
+  if (!window.pdfjsLib) {
+    await new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      s.onload = res; s.onerror = rej; document.head.appendChild(s);
+    });
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+  const pdf = await pdfjsLib.getDocument({data: buf}).promise;
+  let out = '';
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const pg = await pdf.getPage(i);
+    const ct = await pg.getTextContent();
+    out += ct.items.map(x => x.str).join(' ') + '\n';
+  }
+  return out;
+}
+function setFileText(text, name) {
+  resumeFileText = text;
+  const rp = document.getElementById('rpaste');
+  rp.value = ''; rp.disabled = true;
+  rp.placeholder = '(resume loaded from file)';
+  const bar = document.getElementById('fnbar');
+  bar.classList.add('show');
+  document.getElementById('fntext').textContent = '📄 ' + name;
+  upd();
+  toast('Resume loaded ✓', 'success');
+}
+function clearResume() {
+  resumeFileText = '';
+  const rp = document.getElementById('rpaste');
+  rp.value = ''; rp.disabled = false;
+  rp.placeholder = '— or paste your resume text here —\n\n• Work experience\n• Education\n• Skills\n• Achievements';
+  document.getElementById('fnbar').classList.remove('show');
+  document.getElementById('fi').value = '';
+  upd();
+}
+
+// ── GENERATE ──
+async function generate() {
+  if (!apiKey) {
+    showError('No API key set', 'Paste your Groq key at the top and click Authenticate first.');
+    toast('Enter your API key first', 'error');
+    document.getElementById('api-key-input').focus();
+    return;
+  }
+  const jd = document.getElementById('jd').value.trim();
+  const resume = resumeFileText || document.getElementById('rpaste').value.trim();
+  if (!jd) { toast('Please paste a job description', 'error'); return; }
+  if (!resume) { toast('Please upload or paste your resume', 'error'); return; }
+
+  hideError();
+  showLoader(true);
+  document.getElementById('gen-btn').disabled = true;
+
+  const sys = `You are a world-class ATS resume optimization expert.
+
+TASK: Tailor the user's existing resume to the provided job description for maximum ATS score.
+
+RULES:
+1. Mirror EXACT keywords and phrases from the JD — ATS systems do literal keyword matching.
+2. Output resume in this order:
+   FULL NAME
+   Email | Phone | LinkedIn | Location
+   
+   PROFESSIONAL SUMMARY
+   (3-4 lines, dense with JD keywords)
+   
+   CORE COMPETENCIES
+   (2-column keyword list from JD)
+   
+   PROFESSIONAL EXPERIENCE
+   (reverse chronological, bullets with strong action verbs + metrics)
+   
+   EDUCATION
+   
+   CERTIFICATIONS (if any)
+   
+   TECHNICAL SKILLS
+3. Start every bullet with an action verb (Led, Built, Managed, Reduced, Increased...)
+4. Add metrics wherever possible (%, $, numbers)
+5. Plain text ONLY — no tables, no columns
+6. Do NOT fabricate experience — only optimize what exists
+7. End with exactly: ATS MATCH SCORE: XX%
+
+Output the resume ONLY. No preamble or explanation.`;
+
+  const msg = `JOB DESCRIPTION:\n${jd}\n\n---\n\nMY RESUME:\n${resume}`;
+
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + apiKey
+      },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        max_tokens: 2048,
+        temperature: 0.3,
+        messages: [
+          {role: 'system', content: sys},
+          {role: 'user', content: msg}
+        ]
+      })
+    });
+
+    let respJson;
+    try { respJson = await res.json(); } catch(e) { throw new Error('Could not parse API response. Possible CORS issue — try opening via a local server or Netlify.'); }
+
+    if (!res.ok) {
+      const em = respJson?.error?.message || respJson?.error || `HTTP ${res.status}`;
+      throw new Error(em);
+    }
+
+    const text = respJson?.choices?.[0]?.message?.content || '';
+    if (!text) throw new Error('Empty response — check your API key and quota');
+
+    outputText = text;
+    renderOutput(text);
+    toast('Resume generated!', 'success');
+  } catch(e) {
+    let msg = e.message || String(e);
+    let hint = '';
+    if (msg.includes('Failed to fetch') || msg.includes('CORS') || msg.includes('NetworkError')) {
+      hint = 'This is a CORS error — the browser is blocking the API call. Fix: open the file via Netlify or a local server (not double-click). Or I can build you a backend proxy.';
+    } else if (msg.includes('401')) {
+      hint = 'Invalid API key. Go to console.groq.com/keys and copy the key again.';
+    } else if (msg.includes('429')) {
+      hint = 'Rate limit hit. Wait a moment and try again.';
+    }
+    showError(msg, hint);
+    toast('Generation failed', 'error');
+    console.error('Groq error:', e);
+  } finally {
+    showLoader(false);
+    upd();
+  }
+}
+
+// ── OUTPUT ──
+function renderOutput(text) {
+  const el = document.getElementById('resume-output');
+  el.classList.remove('empty');
+  el.textContent = text;
+  const m = text.match(/ATS MATCH SCORE[:\s]+(\d+)%/i);
+  if (m) {
+    document.getElementById('ats-score').textContent = m[1] + '%';
+    document.getElementById('ats-wrap').classList.add('show');
+    document.getElementById('obadge').style.display = 'none';
+  }
+  document.getElementById('copy-btn').disabled = false;
+  document.getElementById('pdf-btn').disabled = false;
+  document.getElementById('regen-btn').style.display = 'inline-block';
+}
+
+// ── COPY ──
+function copyText() {
+  if (!outputText) return;
+  navigator.clipboard.writeText(outputText)
+    .then(() => toast('Copied!', 'success'))
+    .catch(() => {
+      const t = document.createElement('textarea');
+      t.value = outputText; document.body.appendChild(t); t.select();
+      document.execCommand('copy'); document.body.removeChild(t);
+      toast('Copied!', 'success');
+    });
+}
+
+// ── PDF ──
+function dlPDF() {
+  if (!outputText) return;
+  try {
+    const {jsPDF} = window.jspdf;
+    const doc = new jsPDF({unit:'pt',format:'a4'});
+    const mg = 50, pw = doc.internal.pageSize.getWidth() - mg*2;
+    doc.setTextColor(20,20,20);
+    const lines = doc.splitTextToSize(outputText, pw);
+    let y = mg;
+    lines.forEach(l => {
+      if (y > doc.internal.pageSize.getHeight() - mg) { doc.addPage(); y = mg; }
+      const isHeader = l === l.toUpperCase() && l.trim().length > 2 && !l.includes('@') && !l.includes('|');
+      doc.setFont('Courier', isHeader ? 'bold' : 'normal');
+      doc.setFontSize(isHeader ? 11 : 10);
+      doc.text(l, mg, y);
+      y += isHeader ? 16 : 13;
+    });
+    doc.save('ATS_Resume.pdf');
+    toast('PDF downloaded', 'success');
+  } catch(e) { toast('PDF error: ' + e.message, 'error'); }
+}
+
+// ── UI HELPERS ──
+function showLoader(on) {
+  document.getElementById('loader').classList.toggle('show', on);
+  document.getElementById('resume-output').style.opacity = on ? '0.2' : '1';
+}
+function showError(msg, hint) {
+  const box = document.getElementById('error-box');
+  document.getElementById('err-title').textContent = '⚠ Error';
+  document.getElementById('err-msg').textContent = msg + (hint ? '\n\n💡 ' + hint : '');
+  box.classList.add('show');
+}
+function hideError() { document.getElementById('error-box').classList.remove('show'); }
+function toast(msg, type='success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = type + ' show';
+  setTimeout(() => el.classList.remove('show'), 3500);
+}
+</script>
+</body>
+</html>
